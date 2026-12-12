@@ -1,7 +1,6 @@
 """Terminal chat loop: observe -> plan -> validate -> preview -> confirm -> execute."""
 import json
-import sys
-from config import DEFAULT_DRY_RUN, CONFIRM_EVERY_ACTION, MAX_ACTIONS_PER_TURN
+from config import DEFAULT_DRY_RUN, CONFIRM_EVERY_ACTION
 from perception.screen import capture_screen, image_to_png_bytes
 from perception.ocr import read_screen_text
 from perception.ollama import describe_screen, plan_action, OllamaError
@@ -10,10 +9,20 @@ from control.guard import validate_action
 from control.executor import execute
 
 def observe(user_prompt: str):
-    image, width, height = capture_screen()
+    image, physical_width, physical_height = capture_screen()
+    preview_width, preview_height = image.size
     ocr = read_screen_text(image)
     summary = describe_screen(user_prompt, image_to_png_bytes(image), ocr)
-    return summary, ocr, width, height
+    return summary, ocr, physical_width, physical_height, preview_width, preview_height
+
+def map_preview_coordinates(plan: dict, physical_width: int, physical_height: int,
+                            preview_width: int, preview_height: int) -> None:
+    """Convert model-visible resized screenshot coordinates to physical desktop pixels."""
+    if plan["action"] in {"click", "double_click", "scroll"}:
+        args = plan.setdefault("args", {})
+        if "x" in args and "y" in args:
+            args["x"] = round(int(args["x"]) * physical_width / preview_width)
+            args["y"] = round(int(args["y"]) * physical_height / preview_height)
 
 def main():
     dry_run = DEFAULT_DRY_RUN
@@ -44,12 +53,13 @@ def main():
         request = "Describe the current screen." if user_text == "/screen" else user_text
         try:
             print("[1/4] Capturing screen and reading OCR...")
-            summary, ocr, width, height = observe(request)
+            summary, ocr, width, height, preview_w, preview_h = observe(request)
             print("\n[SCREEN ANALYSIS]\n" + summary)
             print("\n[2/4] Asking Ollama for one proposed action...")
             raw = plan_action(request, summary, ocr)
             plan = parse_plan(raw)
             print("[PLANNER RAW] " + raw[:1800])
+            map_preview_coordinates(plan, width, height, preview_w, preview_h)
             print("[3/4] Validating action...")
             allowed, reason = validate_action(plan, width, height)
             print(f"[GUARD] {reason}")
