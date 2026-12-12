@@ -1,7 +1,9 @@
 """Fail-closed validation for desktop actions."""
-DANGEROUS_HOTKEYS = {
-    ("alt", "f4"), ("ctrl", "w"), ("ctrl", "alt", "delete"),
-    ("win", "r"), ("win", "x"), ("ctrl", "shift", "escape"),
+# Only common, low-risk navigation/editing shortcuts are permitted.
+SAFE_HOTKEYS = {
+    ("ctrl", "a"), ("ctrl", "c"), ("ctrl", "f"), ("ctrl", "l"),
+    ("ctrl", "v"), ("ctrl", "x"), ("ctrl", "z"), ("ctrl", "y"),
+    ("alt", "tab"), ("shift", "tab"),
 }
 MAX_TYPE_CHARS = 500
 MAX_SCROLL = 1200
@@ -26,17 +28,22 @@ def validate_action(plan: dict, screen_width: int, screen_height: int) -> tuple[
         if not isinstance(keys, list) or not keys or not all(isinstance(k, str) for k in keys):
             return False, "Hotkey requires a list of key names."
         normalized = tuple(sorted(k.lower() for k in keys))
-        if normalized in {tuple(sorted(x)) for x in DANGEROUS_HOTKEYS}:
-            return False, "This system/window-closing hotkey is blocked."
-        if len(keys) > 3:
-            return False, "Hotkeys are limited to three keys."
+        allowed = {tuple(sorted(x)) for x in SAFE_HOTKEYS}
+        if normalized not in allowed:
+            return False, "Hotkey is not on the explicit safe-shortcut allowlist."
     elif action == "scroll":
         amount = args.get("amount")
         if not isinstance(amount, int) or abs(amount) > MAX_SCROLL:
             return False, "Scroll amount must be an integer within ±1200."
         x, y = args.get("x"), args.get("y")
-        if x is not None and y is not None and not (0 <= int(x) < screen_width and 0 <= int(y) < screen_height):
-            return False, "Scroll position is outside screen bounds."
+        if (x is None) != (y is None):
+            return False, "Scroll coordinates must include both x and y."
+        if x is not None:
+            try:
+                if not (0 <= int(x) < screen_width and 0 <= int(y) < screen_height):
+                    return False, "Scroll position is outside screen bounds."
+            except (TypeError, ValueError):
+                return False, "Scroll coordinates must be integers."
     elif action == "wait":
         seconds = args.get("seconds", 1)
         if not isinstance(seconds, (int, float)) or not 0 <= seconds <= 10:
