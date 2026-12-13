@@ -1,0 +1,93 @@
+{
+  "schema_version": 1,
+  "coordinate_space": "normalized_0_to_1",
+  "workflow_name": "reusable_desktop_preview_12_steps",
+  "description": "Preview only; app context steps do not launch applications.",
+  "steps": [
+    {
+      "step": 1,
+      "description": "Request Notepad context",
+      "action": "open_app",
+      "app": "notepad.exe"
+    },
+    {
+      "step": 2,
+      "description": "Focus existing Notepad window",
+      "action": "focus_window",
+      "title": "Untitled - Notepad"
+    },
+    {
+      "step": 3,
+      "description": "Wait for readiness",
+      "action": "wait",
+      "duration_ms": 800
+    },
+    {
+      "step": 4,
+      "description": "Move pointer to safe area",
+      "action": "mouse_move",
+      "x": 0.08,
+      "y": 0.12
+    },
+    {
+      "step": 5,
+      "description": "Click editor point",
+      "action": "click",
+      "x": 0.22,
+      "y": 0.24,
+      "button": "left"
+    },
+    {
+      "step": 6,
+      "description": "Type opt-in sample text",
+      "action": "type_text",
+      "text": "Remote Desk Pro workflow preview sample",
+      "text_opt_in": true
+    },
+    {
+      "step": 7,
+      "description": "Select all",
+      "action": "shortcut",
+      "keys": [
+        "ctrl",
+        "a"
+      ]
+    },
+    {
+      "step": 8,
+      "description": "Move pointer",
+      "action": "mouse_move",
+      "x": 0.35,
+      "y": 0.35
+    },
+    {
+      "step": 9,
+      "description": "Click editor",
+      "action": "click",
+      "x": 0.35,
+      "y": 0.35,
+      "button": "left"
+    },
+    {
+      "step": 10,
+      "description": "Move caret to end",
+      "action": "shortcut",
+      "keys": [
+        "ctrl",
+        "end"
+      ]
+    },
+    {
+      "step": 11,
+      "description": "Press Escape",
+      "action": "key_press",
+      "key": "esc"
+    },
+    {
+      "step": 12,
+      "description": "Check expected visible text",
+      "action": "ocr_check",
+      "expected": "Remote Desk Pro workflow preview sample"
+    }
+  ]
+}

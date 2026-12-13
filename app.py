@@ -1,17 +1,15 @@
 """Preview-only terminal assistant with checkpointed workflow controls."""
-import json, logging
+import json, logging, shlex, sys
 from config import DEFAULT_DRY_RUN
 from perception.screen import capture_screen, image_to_png_bytes
 from perception.ocr import read_screen_text
-from perception.ollama import describe_screen, plan_action, OllamaError
 from agent.planner import parse_plan
 from control.guard import validate_action
 from control.workflow import WorkflowEngine, WorkflowError
-
-_retry_logger=logging.getLogger("perception.ollama")
-_retry_logger.setLevel(logging.WARNING)
-if not any(getattr(h,"_repo2_status",False) for h in _retry_logger.handlers):
- h=logging.StreamHandler(); h._repo2_status=True; h.setFormatter(logging.Formatter("[OLLAMA RETRY] %(message)s")); _retry_logger.addHandler(h)
+# Lazy Ollama symbols remain patchable for offline tests.
+describe_screen = None
+plan_action = None
+class OllamaError(Exception): pass
 
 workflow = WorkflowEngine()
 class StatusPanel:
@@ -53,14 +51,31 @@ def preview_request(user_text):
     panel.update("preview complete")
     return {"allowed":True,"plan":plan}
 
-def main():
+def _workflow_cli(tokens):
+    import replay
+    return replay.main(["workflow", "run", *tokens])
+
+def main(argv=None):
+    if argv is not None or len(sys.argv)>1:
+        import replay
+        return replay.main(list(argv if argv is not None else sys.argv[1:]))
+    global describe_screen, plan_action, OllamaError
+    from perception.ollama import describe_screen, plan_action, OllamaError
+    _retry_logger=logging.getLogger('perception.ollama')
+    _retry_logger.setLevel(logging.WARNING)
+    if not any(getattr(h,'_repo2_status',False) for h in _retry_logger.handlers):
+        h=logging.StreamHandler(); h._repo2_status=True; h.setFormatter(logging.Formatter('[OLLAMA RETRY] %(message)s')); _retry_logger.addHandler(h)
     print("Ollama Desktop Chat  PREVIEW ONLY (live desktop input disabled)")
     print("Commands: /help /screen /status /workflow run step1 | step2 /pause /resume /cancel /recover /quit")
     while True:
         try: text=input("\nYou> ").strip()
         except (EOFError,KeyboardInterrupt): print("\nExiting."); break
         if not text: continue
-        if text=="/quit": break
+        if text in {"/quit", "quit"}: break
+        if text.startswith("workflow run "):
+            try: print(f"[WORKFLOW CLI] exit_code={_workflow_cli(shlex.split(text)[2:])}")
+            except SystemExit as exc: print(f"[WORKFLOW CLI] exit_code={exc.code}")
+            continue
         if text=="/help":
             print("/screen | /status | /workflow run <step> | <step> | /pause | /resume | /cancel | /recover | /quit"); continue
         if text=="/status": workflow.watchdog(); panel.show(); continue
@@ -90,4 +105,4 @@ def main():
         except OllamaError as exc: print(f"[OLLAMA ERROR] {exc}")
         except Exception as exc: print(f"[SAFE STOP] {type(exc).__name__}: {exc}")
 
-if __name__=="__main__": main()
+if __name__=="__main__": raise SystemExit(main())
