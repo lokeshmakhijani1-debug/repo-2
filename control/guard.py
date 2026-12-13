@@ -9,7 +9,11 @@ MAX_TYPE_CHARS = 500
 MAX_SCROLL = 1200
 
 def validate_action(plan: dict, screen_width: int, screen_height: int) -> tuple[bool, str]:
-    action, args = plan["action"], plan.get("args", {})
+    action, args = plan.get("action"), plan.get("args", {})
+    if action not in {"click", "double_click", "type", "hotkey", "scroll", "wait", "done"}:
+        return False, "Unsupported action type; rejected by safety guard."
+    if not isinstance(args, dict):
+        return False, "Action args must be an object."
     if action == "done":
         return True, "No action required."
     if action in {"click", "double_click"}:
@@ -48,4 +52,6 @@ def validate_action(plan: dict, screen_width: int, screen_height: int) -> tuple[
         seconds = args.get("seconds", 1)
         if not isinstance(seconds, (int, float)) or not 0 <= seconds <= 10:
             return False, "Wait must be between 0 and 10 seconds."
+    else:
+        return False, "Unsupported action type; rejected by safety guard."
     return True, "Allowed."
